@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>🎯 Quiz Éco — Joueur</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Exo+2:wght@300;400;600;700;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #060612;
+  --gold: #FFD700;
+  --gold2: #FFA500;
+  --neon: #00FFFF;
+  --hot: #FF006E;
+  --green: #00FF88;
+  --purple: #8B00FF;
+  --surface: rgba(255,255,255,0.05);
+  --border: rgba(255,215,0,0.2);
+}
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html,body { height:100%; overflow:hidden; }
+body {
+  background: var(--bg);
+  font-family: 'Exo 2', sans-serif;
+  color: #fff;
+  background-image:
+    radial-gradient(ellipse at 20% 20%, rgba(255,0,110,0.08) 0%, transparent 50%),
+    radial-gradient(ellipse at 80% 80%, rgba(0,255,255,0.06) 0%, transparent 50%),
+    radial-gradient(ellipse at 50% 50%, rgba(139,0,255,0.05) 0%, transparent 70%);
+}
+
+/* SCANLINES overlay */
+body::after {
+  content:'';
+  position:fixed;
+  top:0;left:0;right:0;bottom:0;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
+  pointer-events:none;
+  z-index:1000;
+}
+
+.screen { display:none; height:100vh; overflow-y:auto; padding:20px 16px; flex-direction:column; align-items:center; justify-content:center; }
+.screen.active { display:flex; animation: screenIn 0.4s ease; }
+@keyframes screenIn { from{opacity:0;transform:scale(0.97)} to{opacity:1;transform:scale(1)} }
+
+/* ===== JOIN SCREEN ===== */
+.show-logo {
+  text-align:center;
+  margin-bottom:30px;
+}
+.show-logo .stars { font-size:28px; letter-spacing:8px; margin-bottom:8px; animation: starPulse 2s infinite; }
+@keyframes starPulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+.show-logo h1 {
+  font-family:'Bebas Neue',sans-serif;
+  font-size:clamp(36px,10vw,56px);
+  background: linear-gradient(135deg, var(--gold), var(--gold2), var(--hot));
+  -webkit-background-clip:text;
+  -webkit-text-fill-color:transparent;
+  background-clip:text;
+  line-height:1;
+  text-shadow:none;
+  letter-spacing:2px;
+}
+.show-logo .subtitle {
+  font-size:13px;
+  color:rgba(255,255,255,0.4);
+  letter-spacing:4px;
+  text-transform:uppercase;
+  margin-top:6px;
+}
+
+.input-wrap { width:100%; max-width:340px; margin-bottom:16px; }
+.input-label { font-size:11px; letter-spacing:3px; color:var(--gold); text-transform:uppercase; margin-bottom:8px; display:block; }
+.name-input {
+  width:100%;
+  background:rgba(255,215,0,0.05);
+  border:2px solid rgba(255,215,0,0.3);
+  border-radius:16px;
+  padding:16px 20px;
+  font-size:20px;
+  color:#fff;
+  font-family:'Exo 2',sans-serif;
+  font-weight:600;
+  outline:none;
+  text-align:center;
+  transition:all 0.3s;
+}
+.name-input:focus { border-color:var(--gold); background:rgba(255,215,0,0.08); box-shadow:0 0 20px rgba(255,215,0,0.15); }
+.name-input::placeholder { color:rgba(255,255,255,0.2); font-size:16px; }
+
+.btn-join {
+  width:100%; max-width:340px;
+  padding:18px;
+  background:linear-gradient(135deg, var(--gold), var(--gold2));
+  border:none;
+  border-radius:16px;
+  font-family:'Bebas Neue',sans-serif;
+  font-size:24px;
+  letter-spacing:3px;
+  color:#000;
+  cursor:pointer;
+  transition:all 0.2s;
+  position:relative;
+  overflow:hidden;
+}
+.btn-join::before {
+  content:'';
+  position:absolute;
+  top:-50%;left:-60%;
+  width:40%;height:200%;
+  background:rgba(255,255,255,0.3);
+  transform:skewX(-20deg);
+  transition:left 0.5s;
+}
+.btn-join:hover::before, .btn-join:active::before { left:120%; }
+.btn-join:active { transform:scale(0.97); }
+
+.player-count { font-size:13px; color:rgba(255,255,255,0.4); margin-top:16px; text-align:center; }
+
+/* ===== LOBBY SCREEN ===== */
+.lobby-header { text-align:center; margin-bottom:28px; }
+.lobby-avatar {
+  width:80px;height:80px;
+  border-radius:50%;
+  background:linear-gradient(135deg, var(--hot), var(--purple));
+  display:flex;align-items:center;justify-content:center;
+  font-size:36px;
+  margin:0 auto 16px;
+  border:3px solid var(--gold);
+  box-shadow:0 0 20px rgba(255,215,0,0.3);
+  animation:avatarFloat 3s ease infinite;
+}
+@keyframes avatarFloat { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-6px)} }
+.lobby-name { font-family:'Bebas Neue',sans-serif; font-size:32px; color:var(--gold); letter-spacing:2px; }
+.lobby-ready { font-size:14px; color:rgba(255,255,255,0.5); margin-top:4px; }
+
+.waiting-box {
+  background:rgba(0,255,136,0.06);
+  border:1px solid rgba(0,255,136,0.2);
+  border-radius:16px;
+  padding:24px;
+  text-align:center;
+  max-width:320px;
+  width:100%;
+}
+.waiting-dots { font-size:32px; animation:dotsAnim 1.5s infinite; }
+@keyframes dotsAnim { 0%,100%{opacity:1} 50%{opacity:0.3} }
+.waiting-text { font-size:15px; color:rgba(255,255,255,0.6); margin-top:12px; line-height:1.6; }
+.waiting-text strong { color:var(--green); }
+
+.rank-preview {
+  margin-top:20px;
+  font-size:13px;
+  color:rgba(255,255,255,0.3);
+  text-align:center;
+}
+.rank-preview .num { font-size:36px; font-family:'Bebas Neue',sans-serif; color:var(--neon); display:block; }
+
+/* ===== QUIZ SCREEN ===== */
+.quiz-hdr {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  width:100%;
+  margin-bottom:20px;
+}
+.q-player-badge {
+  display:flex;align-items:center;gap:8px;
+  background:rgba(255,215,0,0.1);
+  border:1px solid rgba(255,215,0,0.25);
+  border-radius:50px;
+  padding:6px 14px;
+}
+.live-dot { width:8px;height:8px;border-radius:50%;background:var(--hot);animation:livePulse 1s infinite; }
+@keyframes livePulse { 0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(255,0,110,0.4)} 50%{opacity:0.7;box-shadow:0 0 0 6px rgba(255,0,110,0)} }
+.q-player-name { font-size:13px; font-weight:700; color:var(--gold); }
+
+.score-display {
+  font-family:'Bebas Neue',sans-serif;
+  font-size:22px;
+  color:var(--gold);
+  text-shadow:0 0 10px rgba(255,215,0,0.5);
+}
+
+/* TIMER */
+.timer-wrap {
+  width:100%;
+  margin-bottom:16px;
+}
+.timer-bar-bg {
+  width:100%;height:8px;
+  background:rgba(255,255,255,0.08);
+  border-radius:8px;
+  overflow:hidden;
+}
+.timer-bar-fill {
+  height:100%;
+  background:linear-gradient(90deg, var(--green), var(--gold), var(--hot));
+  border-radius:8px;
+  transition:width 1s linear;
+  position:relative;
+}
+.timer-bar-fill::after {
+  content:'';
+  position:absolute;
+  right:0;top:-4px;
+  width:16px;height:16px;
+  border-radius:50%;
+  background:white;
+  box-shadow:0 0 10px rgba(255,255,255,0.8);
+}
+.timer-num {
+  text-align:right;
+  font-family:'Bebas Neue',sans-serif;
+  font-size:20px;
+  color:var(--neon);
+  margin-top:6px;
+}
+
+/* QUESTION */
+.q-counter {
+  font-size:11px;
+  letter-spacing:3px;
+  color:rgba(255,255,255,0.35);
+  text-transform:uppercase;
+  margin-bottom:8px;
+  text-align:center;
+}
+.q-text {
+  font-size:clamp(16px,4.5vw,20px);
+  font-weight:700;
+  text-align:center;
+  line-height:1.45;
+  margin-bottom:24px;
+  color:#fff;
+  padding:0 4px;
+}
+
+/* OPTIONS */
+.options { display:flex;flex-direction:column;gap:10px;width:100%; }
+.opt-btn {
+  padding:15px 18px;
+  border-radius:14px;
+  border:2px solid rgba(255,255,255,0.1);
+  background:rgba(255,255,255,0.04);
+  color:#fff;
+  font-family:'Exo 2',sans-serif;
+  font-size:14px;
+  font-weight:600;
+  text-align:left;
+  cursor:pointer;
+  transition:all 0.15s;
+  display:flex;align-items:center;gap:12px;
+  position:relative;
+  overflow:hidden;
+}
+.opt-btn::before {
+  content:'';
+  position:absolute;
+  inset:0;
+  background:linear-gradient(90deg, transparent, rgba(255,255,255,0.03));
+  opacity:0;
+  transition:opacity 0.2s;
+}
+.opt-btn:hover:not(.locked)::before { opacity:1; }
+.opt-btn:hover:not(.locked) { border-color:rgba(255,215,0,0.4); transform:translateY(-1px); }
+.opt-btn:active:not(.locked) { transform:scale(0.98); }
+
+.opt-letter {
+  width:30px;height:30px;
+  border-radius:8px;
+  background:rgba(255,255,255,0.1);
+  display:flex;align-items:center;justify-content:center;
+  font-family:'Bebas Neue',sans-serif;
+  font-size:16px;
+  flex-shrink:0;
+  transition:all 0.2s;
+}
+.opt-btn.correct { background:rgba(0,255,136,0.15);border-color:var(--green);animation:correctFlash 0.5s ease; }
+.opt-btn.correct .opt-letter { background:var(--green);color:#000; }
+.opt-btn.wrong { background:rgba(255,0,110,0.15);border-color:var(--hot); }
+.opt-btn.wrong .opt-letter { background:var(--hot);color:#fff; }
+.opt-btn.locked { cursor:default;pointer-events:none; }
+@keyframes correctFlash { 0%{transform:scale(1)} 50%{transform:scale(1.02)} 100%{transform:scale(1)} }
+
+/* FEEDBACK */
+.feedback-bubble {
+  margin-top:16px;
+  padding:14px 18px;
+  border-radius:14px;
+  font-size:13px;
+  line-height:1.5;
+  display:none;
+  animation:feedIn 0.3s ease;
+}
+@keyframes feedIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+.feedback-bubble.ok { background:rgba(0,255,136,0.12);border:1px solid rgba(0,255,136,0.3);color:var(--green); }
+.feedback-bubble.nope { background:rgba(255,0,110,0.12);border:1px solid rgba(255,0,110,0.3);color:var(--hot); }
+
+.next-q-btn {
+  margin-top:14px;
+  width:100%;
+  padding:14px;
+  background:linear-gradient(135deg, var(--neon), #0099aa);
+  border:none;border-radius:12px;
+  font-family:'Bebas Neue',sans-serif;
+  font-size:20px;letter-spacing:2px;
+  color:#000;cursor:pointer;
+  display:none;
+  transition:all 0.2s;
+}
+.next-q-btn:active { transform:scale(0.97); }
+
+/* FINAL SCREEN */
+.final-wrap { text-align:center; }
+.final-rank-num {
+  font-family:'Bebas Neue',sans-serif;
+  font-size:120px;
+  line-height:1;
+  background:linear-gradient(135deg, var(--gold), var(--gold2), var(--hot));
+  -webkit-background-clip:text;
+  -webkit-text-fill-color:transparent;
+  background-clip:text;
+  text-shadow:none;
+  animation:rankIn 1s cubic-bezier(0.17,0.89,0.32,1.28) both;
+}
+@keyframes rankIn { from{transform:scale(0);opacity:0} to{transform:scale(1);opacity:1} }
+.final-rank-label { font-size:14px;color:rgba(255,255,255,0.5);letter-spacing:4px;margin-bottom:8px; }
+.final-score-label { font-size:28px;font-family:'Bebas Neue',sans-serif;color:var(--neon);margin:8px 0 4px; }
+.final-pname { font-family:'Bebas Neue',sans-serif;font-size:42px;color:var(--gold);letter-spacing:2px;margin:12px 0; }
+.final-msg { font-size:15px;color:rgba(255,255,255,0.6);line-height:1.6;max-width:300px;margin:0 auto 24px; }
+.final-correct { font-size:13px;color:rgba(255,255,255,0.35);margin-bottom:20px; }
+
+.btn-again {
+  padding:14px 30px;
+  background:linear-gradient(135deg,var(--gold),var(--gold2));
+  border:none;border-radius:14px;
+  font-family:'Bebas Neue',sans-serif;
+  font-size:22px;letter-spacing:2px;
+  color:#000;cursor:pointer;
+  transition:all 0.2s;
+}
+.btn-again:active { transform:scale(0.97); }
+
+/* PARTICLES */
+.particles { position:fixed;top:0;left:0;right:0;bottom:0;pointer-events:none;z-index:999; overflow:hidden; }
+.particle {
+  position:absolute;
+  border-radius:50%;
+  animation:particleFloat linear infinite;
+  opacity:0;
+}
+@keyframes particleFloat {
+  0% { transform:translateY(100vh) rotate(0deg);opacity:0.6; }
+  100% { transform:translateY(-100px) rotate(720deg);opacity:0; }
+}
+</style>
+</head>
+<body>
+<div class="particles" id="particles"></div>
+
+<!-- JOIN -->
+<div class="screen active" id="s-join">
+  <div class="show-logo">
+    <div class="stars">⭐ ⭐ ⭐</div>
+    <h1>ÉCOMANIA</h1>
+    <div class="subtitle">Le Grand Quiz · Croissance Économique</div>
+  </div>
+  <div class="input-wrap">
+    <label class="input-label">Ton prénom</label>
+    <input class="name-input" id="name-input" type="text" placeholder="Entre ton prénom..." maxlength="16" autocomplete="off" />
+  </div>
+  <button class="btn-join" onclick="joinGame()">REJOINDRE LE JEU 🚀</button>
+  <div class="player-count" id="p-count">Tape ton prénom et rejoins la partie !</div>
+</div>
+
+<!-- LOBBY -->
+<div class="screen" id="s-lobby">
+  <div class="lobby-header">
+    <div class="lobby-avatar" id="lb-avatar">🎓</div>
+    <div class="lobby-name" id="lb-name">JOUEUR</div>
+    <div class="lobby-ready">Tu es dans la partie !</div>
+  </div>
+  <div class="waiting-box">
+    <div class="waiting-dots">⏳</div>
+    <div class="waiting-text">En attente du <strong>professeur</strong><br>pour lancer le quiz...</div>
+  </div>
+  <div class="rank-preview">
+    <span class="num" id="lb-pcount">—</span>
+    joueurs connectés
+  </div>
+</div>
+
+<!-- QUIZ -->
+<div class="screen" id="s-quiz">
+  <div class="quiz-hdr">
+    <div class="q-player-badge">
+      <div class="live-dot"></div>
+      <span class="q-player-name" id="qhdr-name">MOI</span>
+    </div>
+    <div class="score-display">⚡ <span id="qhdr-score">0</span> pts</div>
+  </div>
+  <div class="timer-wrap">
+    <div class="timer-bar-bg"><div class="timer-bar-fill" id="timer-fill"></div></div>
+    <div class="timer-num" id="timer-num">20</div>
+  </div>
+  <div class="q-counter" id="q-counter">QUESTION 1 / 15</div>
+  <div class="q-text" id="q-text">Chargement...</div>
+  <div class="options" id="options"></div>
+  <div class="feedback-bubble" id="feedback"></div>
+  <button class="next-q-btn" id="next-btn" onclick="nextQ()">QUESTION SUIVANTE →</button>
+</div>
+
+<!-- FINAL -->
+<div class="screen" id="s-final">
+  <div class="final-wrap">
+    <div class="final-rank-label">TON CLASSEMENT</div>
+    <div class="final-rank-num" id="f-rank">#1</div>
+    <div class="final-pname" id="f-name">NOM</div>
+    <div class="final-score-label" id="f-score">0 POINTS</div>
+    <div class="final-correct" id="f-correct">0 / 15 réponses correctes</div>
+    <div class="final-msg" id="f-msg"></div>
+    <button class="btn-again" onclick="playAgain()">↩ REJOUER</button>
+  </div>
+</div>
+
+<script>
+// =====================================
+// SHARED LEADERBOARD via localStorage
+// Key: "ecomania_lb"
+// Structure: [{name, score, correct, avatar, ts}]
+// =====================================
+
+const QUESTIONS = [
+  { q:"Selon Perroux, quels sont les 3 mots-clés de la croissance ?", opts:["Rapide, nationale, nominale","Soutenue, longue, réelle","Cyclique, brève, nominale","Intensive, durable, monétaire"], ans:1, exp:"Soutenue (durable) · Longue (pas conjoncturelle) · Réelle (hors inflation)." },
+  { q:"Quelle est la formule du PIB par les dépenses ?", opts:["PIB = C + I + G","PIB = C + I + G + X – M","PIB = C + S + T","PIB = Y + TR – T"], ans:1, exp:"Consommation + Investissement + Dépenses État + Exports – Imports." },
+  { q:"La croissance EXTENSIVE repose sur :", opts:["L'amélioration de la productivité","L'augmentation des facteurs K et L","L'innovation technologique","La hausse du PIB/habitant"], ans:1, exp:"Croissance extensive = plus de capital et travail, sans amélioration de l'efficacité." },
+  { q:"Qui a créé le modèle néo-classique de croissance en 1956 ?", opts:["John Maynard Keynes","Paul Romer","Robert Solow","Gary Becker"], ans:2, exp:"Solow (Nobel 1987) : seul le progrès technique soutient la croissance à long terme." },
+  { q:"Le PIB/habitant de la Tunisie en 2023 est d'environ :", opts:["~1 200 $/hab","~3 800 $/hab","~13 100 $/hab","~44 000 $/hab"], ans:1, exp:"Tunisie ≈ 3 800 $ vs France ≈ 44 000 $ vs Monde ≈ 13 100 $." },
+  { q:"La 'destruction créatrice' est un concept de :", opts:["Adam Smith","Joseph Schumpeter","Keynes","Robert Lucas"], ans:1, exp:"Schumpeter : les entrepreneurs innovateurs détruisent l'ancien pour créer du nouveau." },
+  { q:"Pour Keynes, qui crée quoi ?", opts:["L'offre crée la demande","La demande crée l'offre","Le capital crée la croissance","L'État crée la monnaie"], ans:1, exp:"Keynes s'oppose à la Loi de Say : c'est la demande effective qui détermine la production." },
+  { q:"La PGF (Productivité Globale des Facteurs) représente :", opts:["La productivité du capital seul","La productivité du travail seul","La croissance NON expliquée par K et L","Le taux de profit"], ans:2, exp:"PGF = résidu de Solow = progrès technique au sens large." },
+  { q:"L'IDH combine :", opts:["PIB + inflation + chômage","PIB/hab + espérance de vie + éducation","PIB + bonheur + environnement","Revenus + sécurité + liberté"], ans:1, exp:"IDH (PNUD 1990) : niveau de vie + santé + éducation. Tunisie : 0.731 (rang 97/193)." },
+  { q:"Le Paradoxe d'Easterlin (1974) dit que :", opts:["Les pays riches croissent plus","Au-delà d'un seuil, le revenu n'augmente plus le bonheur","Le PIB réel > PIB nominal toujours","La demande crée toujours l'offre"], ans:1, exp:"Au-delà d'un seuil de revenu, la corrélation revenu↑ / bonheur↑ s'atténue fortement." },
+  { q:"La définition du développement durable (Brundtland 1987) :", opts:["Croissance verte et technologique","Répondre aux besoins présents sans compromettre les générations futures","PIB en hausse avec faible inflation","Développement fondé sur les énergies renouvelables"], ans:1, exp:"'Notre Avenir à Tous' (1987) : satisfaire les besoins actuels sans hypothéquer l'avenir." },
+  { q:"L'économie informelle en Tunisie représente environ :", opts:["5–10% du PIB","15–20% du PIB","38–42% du PIB","60–70% du PIB"], ans:2, exp:"38–42% du PIB réel tunisien est informel — une masse fiscale non captée." },
+  { q:"Les théories de croissance endogène affirment que :", opts:["La croissance vient du capital physique seul","Le progrès technique vient de l'extérieur","Le progrès technique naît de l'intérieur (R&D, éducation)","Il y a convergence automatique"], ans:2, exp:"Romer, Lucas, Barro (80-90s) : la croissance génère elle-même son progrès technique." },
+  { q:"L'effet rebond en écologie désigne :", opts:["Reprise du PIB après récession","L'efficacité énergétique qui augmente la consommation totale","La reconstruction après catastrophe","Reprise d'investissement après baisse des taux"], ans:1, exp:"Paradoxe : l'efficacité rend l'usage moins cher → plus de consommation → gains annulés." },
+  { q:"En Tunisie, la FBCF a connu en 2022-23 :", opts:["Hausse +15%","Stabilité","Baisse -12%","Hausse +5%"], ans:2, exp:"FBCF -12% : crédit cher, instabilité politique, bureaucratie freinent l'investissement." }
+];
+
+const AVATARS = ['🦁','🐯','🦊','🐺','🦅','🐉','🦋','🦄','🐬','🦈','🦚','🐙'];
+const LB_KEY = 'ecomania_lb_v2';
+
+let myName = '';
+let myAvatar = '';
+let myScore = 0;
+let myCorrect = 0;
+let currentQ = 0;
+let timer = null;
+let timeLeft = 20;
+let answered = false;
+
+function getAvatarForName(name) {
+  let hash = 0;
+  for(let c of name) hash = (hash * 31 + c.charCodeAt(0)) % AVATARS.length;
+  return AVATARS[hash];
+}
+
+function getLB() {
+  try { return JSON.parse(localStorage.getItem(LB_KEY)) || []; } catch(e) { return []; }
+}
+function saveLB(lb) {
+  try { localStorage.setItem(LB_KEY, JSON.stringify(lb)); } catch(e) {}
+}
+
+function joinGame() {
+  const name = document.getElementById('name-input').value.trim();
+  if (!name) {
+    document.getElementById('name-input').style.borderColor='var(--hot)';
+    document.getElementById('name-input').placeholder='Ton prénom svp ! 😊';
+    setTimeout(()=>{
+      document.getElementById('name-input').style.borderColor='';
+      document.getElementById('name-input').placeholder='Entre ton prénom...';
+    },1500);
+    return;
+  }
+  myName = name;
+  myAvatar = getAvatarForName(name);
+  document.getElementById('lb-avatar').textContent = myAvatar;
+  document.getElementById('lb-name').textContent = name.toUpperCase();
+  document.getElementById('qhdr-name').textContent = name.toUpperCase();
+
+  // Register in LB (score 0 for now)
+  let lb = getLB();
+  lb = lb.filter(e => e.name.toLowerCase() !== name.toLowerCase());
+  lb.push({ name, avatar: myAvatar, score: 0, correct: 0, ts: Date.now(), playing: true });
+  saveLB(lb);
+
+  showScreen('s-lobby');
+  updateLobbyCount();
+  
+  // Poll every 2s to update player count
+  const poll = setInterval(() => {
+    updateLobbyCount();
+  }, 2000);
+  window.lobbyPoll = poll;
+}
+
+function updateLobbyCount() {
+  const lb = getLB();
+  document.getElementById('lb-pcount').textContent = lb.length;
+}
+
+// Auto-start quiz from lobby (teacher clicks START on display screen)
+// Here we listen for a flag in localStorage
+function watchForStart() {
+  setInterval(() => {
+    const flag = localStorage.getItem('ecomania_start');
+    if (flag === 'go' && document.getElementById('s-lobby').classList.contains('active')) {
+      startQuiz();
+    }
+  }, 1000);
+}
+watchForStart();
+
+function startQuiz() {
+  clearInterval(window.lobbyPoll);
+  myScore = 0; myCorrect = 0; currentQ = 0;
+  showScreen('s-quiz');
+  loadQ();
+}
+
+function loadQ() {
+  answered = false;
+  timeLeft = 20;
+  const q = QUESTIONS[currentQ];
+  document.getElementById('q-counter').textContent = `QUESTION ${currentQ+1} / ${QUESTIONS.length}`;
+  document.getElementById('q-text').textContent = q.q;
+  document.getElementById('feedback').style.display = 'none';
+  document.getElementById('next-btn').style.display = 'none';
+
+  const opts = document.getElementById('options');
+  opts.innerHTML = '';
+  const letters = ['A','B','C','D'];
+  q.opts.forEach((o, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'opt-btn';
+    btn.innerHTML = `<span class="opt-letter">${letters[i]}</span>${o}`;
+    btn.onclick = () => pickAnswer(i, btn);
+    opts.appendChild(btn);
+  });
+
+  runTimer();
+}
+
+function runTimer() {
+  clearInterval(timer);
+  updateTimerUI();
+  timer = setInterval(() => {
+    timeLeft--;
+    updateTimerUI();
+    if (timeLeft <= 0) { clearInterval(timer); if (!answered) timeUp(); }
+  }, 1000);
+}
+
+function updateTimerUI() {
+  const pct = (timeLeft / 20) * 100;
+  document.getElementById('timer-fill').style.width = pct + '%';
+  document.getElementById('timer-num').textContent = timeLeft;
+  if (timeLeft <= 5) document.getElementById('timer-fill').style.background = 'var(--hot)';
+  else if (timeLeft <= 10) document.getElementById('timer-fill').style.background = 'linear-gradient(90deg, var(--gold), var(--gold2))';
+  else document.getElementById('timer-fill').style.background = 'linear-gradient(90deg, var(--green), var(--gold), var(--hot))';
+}
+
+function pickAnswer(idx, btn) {
+  if (answered) return;
+  answered = true;
+  clearInterval(timer);
+  const q = QUESTIONS[currentQ];
+  document.querySelectorAll('.opt-btn').forEach(b => b.classList.add('locked'));
+
+  const fb = document.getElementById('feedback');
+  if (idx === q.ans) {
+    btn.classList.add('correct');
+    myCorrect++;
+    const bonus = timeLeft >= 15 ? 100 : timeLeft >= 10 ? 80 : timeLeft >= 5 ? 60 : 40;
+    myScore += bonus;
+    document.getElementById('qhdr-score').textContent = myScore;
+    fb.className = 'feedback-bubble ok';
+    fb.innerHTML = `✅ +${bonus} pts · ${q.exp}`;
+  } else {
+    btn.classList.add('wrong');
+    document.querySelectorAll('.opt-btn')[q.ans].classList.add('correct');
+    fb.className = 'feedback-bubble nope';
+    fb.innerHTML = `❌ ${q.exp}`;
+  }
+  fb.style.display = 'block';
+  updateMyScore();
+  document.getElementById('next-btn').style.display = 'block';
+}
+
+function timeUp() {
+  answered = true;
+  const q = QUESTIONS[currentQ];
+  document.querySelectorAll('.opt-btn').forEach(b => b.classList.add('locked'));
+  document.querySelectorAll('.opt-btn')[q.ans].classList.add('correct');
+  const fb = document.getElementById('feedback');
+  fb.className = 'feedback-bubble nope';
+  fb.innerHTML = `⏰ Temps écoulé ! ${q.exp}`;
+  fb.style.display = 'block';
+  updateMyScore();
+  document.getElementById('next-btn').style.display = 'block';
+}
+
+function updateMyScore() {
+  let lb = getLB();
+  const idx = lb.findIndex(e => e.name.toLowerCase() === myName.toLowerCase());
+  if (idx > -1) {
+    lb[idx].score = myScore;
+    lb[idx].correct = myCorrect;
+    lb[idx].ts = Date.now();
+  }
+  saveLB(lb);
+}
+
+function nextQ() {
+  currentQ++;
+  if (currentQ >= QUESTIONS.length) showFinal();
+  else loadQ();
+}
+
+function showFinal() {
+  clearInterval(timer);
+  let lb = getLB();
+  const idx = lb.findIndex(e => e.name.toLowerCase() === myName.toLowerCase());
+  if (idx > -1) { lb[idx].score = myScore; lb[idx].correct = myCorrect; lb[idx].playing = false; }
+  lb.sort((a,b) => b.score - a.score);
+  saveLB(lb);
+
+  const rank = lb.findIndex(e => e.name.toLowerCase() === myName.toLowerCase()) + 1;
+  document.getElementById('f-rank').textContent = `#${rank}`;
+  document.getElementById('f-name').textContent = myName.toUpperCase();
+  document.getElementById('f-score').textContent = `${myScore} POINTS`;
+  document.getElementById('f-correct').textContent = `${myCorrect} / ${QUESTIONS.length} réponses correctes`;
+
+  const pct = (myScore / 1500) * 100;
+  let msg = pct >= 90 ? "🏆 Exceptionnel ! Tu domines la classe !" :
+            pct >= 70 ? "🥇 Très bien ! Tu maîtrises le cours !" :
+            pct >= 50 ? "🥈 Pas mal ! Revois quelques théories." :
+            pct >= 30 ? "🥉 Continue ! Relis bien le chapitre 4." :
+            "📚 Il faut revoir le cours — tu y arriveras !";
+  document.getElementById('f-msg').textContent = msg;
+
+  showScreen('s-final');
+  if (pct >= 60) spawnParticles();
+}
+
+function playAgain() {
+  let lb = getLB();
+  lb = lb.filter(e => e.name.toLowerCase() !== myName.toLowerCase());
+  saveLB(lb);
+  document.getElementById('name-input').value = '';
+  showScreen('s-join');
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+// Particles bg
+function initParticles() {
+  const container = document.getElementById('particles');
+  for (let i = 0; i < 12; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    const size = 2 + Math.random() * 4;
+    p.style.cssText = `
+      width:${size}px;height:${size}px;
+      left:${Math.random()*100}%;
+      background:${['#FFD700','#00FFFF','#FF006E','#00FF88'][Math.floor(Math.random()*4)]};
+      animation-duration:${8+Math.random()*12}s;
+      animation-delay:${Math.random()*8}s;
+      opacity:0.3;
+    `;
+    container.appendChild(p);
+  }
+}
+initParticles();
+
+function spawnParticles() {
+  const colors = ['#FFD700','#FFA500','#00FF88','#00FFFF','#FF006E','#fff'];
+  for (let i = 0; i < 40; i++) {
+    setTimeout(() => {
+      const p = document.createElement('div');
+      p.style.cssText = `
+        position:fixed;
+        left:${10+Math.random()*80}%;
+        top:${Math.random()*100}%;
+        width:${6+Math.random()*8}px;height:${6+Math.random()*8}px;
+        border-radius:${Math.random()>0.5?'50%':'3px'};
+        background:${colors[Math.floor(Math.random()*colors.length)]};
+        animation:particleFloat ${1.5+Math.random()*2}s linear forwards;
+        pointer-events:none;
+        z-index:998;
+      `;
+      document.body.appendChild(p);
+      setTimeout(()=>p.remove(), 4000);
+    }, i * 80);
+  }
+}
+
+document.getElementById('name-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') joinGame();
+});
+</script>
+</body>
+</html>
